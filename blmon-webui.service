@@ -1,0 +1,21 @@
+[Unit]
+Description=blmon Web UI (localhost only)
+After=network-online.target unbound.service
+
+[Service]
+User=@RUN_USER@
+ExecStart=/usr/local/bin/blmon-webui
+Restart=on-failure
+RestartSec=5
+# 只允许本机流量：即使 bind 被改错，外面也连不进来。nginx 反代在同一台机器上，不受影响
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ProtectSystem=strict
+ReadWritePaths=/etc/blmon /var/lib/blmon -/var/log/blmon.log
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

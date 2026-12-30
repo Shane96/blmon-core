@@ -1,0 +1,9 @@
+[Unit]
+Description=Check every 30 minutes that blmon is still completing runs
+
+[Timer]
+OnCalendar=*:20,50
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=blmon watchdog: alert if no monitoring run has succeeded recently
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=@RUN_USER@
+ExecStart=/usr/local/bin/blmon --watchdog
+TimeoutStartSec=120
+SyslogIdentifier=blmon-watchdog
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=read-only

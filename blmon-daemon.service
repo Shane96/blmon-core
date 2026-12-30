@@ -1,0 +1,37 @@
+[Unit]
+Description=blmon continuous monitoring
+Documentation=file:/opt/blmon/blmond.py
+Wants=network-online.target
+After=network-online.target unbound.service
+# 10 分钟内崩 5 次就不再重试，改由每小时的 timer 接手（见 OnFailure），监控不会断
+StartLimitIntervalSec=600
+StartLimitBurst=5
+OnFailure=blmon-fallback.service
+Conflicts=blmon.timer
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=@RUN_USER@
+ExecStart=/usr/bin/python3 /opt/blmon/blmond.py -c /etc/blmon/blmon.ini
+Restart=always
+RestartSec=10
+# 主循环 3 分钟没有动静（卡死）→ systemd 杀掉重启
+WatchdogSec=180
+TimeoutStartSec=120
+TimeoutStopSec=30
+MemoryMax=600M
+SyslogIdentifier=blmon-daemon
+Nice=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ReadWritePaths=-/etc/blmon
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+[Install]
+WantedBy=multi-user.target

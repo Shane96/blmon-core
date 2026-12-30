@@ -1,0 +1,35 @@
+[Unit]
+Description=blmon mail numbers receiver (localhost only)
+After=network.target
+
+[Service]
+User=blmon-ingest
+Group=@RUN_GROUP@
+LoadCredential=nodes:/etc/blmon-ingest/nodes.json
+StateDirectory=blmon-ingest
+StateDirectoryMode=0750
+UMask=0027
+ExecStart=/usr/bin/python3 /opt/blmon-ingest/blingest.py serve
+Restart=always
+RestartSec=10
+MemoryMax=300M
+CPUQuota=50%
+Nice=10
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_UNIX
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

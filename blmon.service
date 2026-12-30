@@ -1,0 +1,22 @@
+[Unit]
+Description=blmon monitoring run
+Documentation=file:/opt/blmon/blmon.py
+Wants=network-online.target
+After=network-online.target unbound.service
+
+[Service]
+Type=oneshot
+User=@RUN_USER@
+ExecStart=/usr/local/bin/blmon
+# 整轮硬上限（DNSBL 自己的上限是 blmon.ini [schedule] dnsbl_max_seconds）。被杀掉的一轮不会写坏 state（原子写入）
+TimeoutStartSec=1500
+SyslogIdentifier=blmon
+Nice=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes

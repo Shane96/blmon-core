@@ -1,0 +1,30 @@
+﻿# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*.class
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Runtime state, logs & generated dashboards (Prevent leaking live IPs/data)
+*.log
+*.state
+*.json
+live_dashboard.html
+*.bak
+*.tmp
+
+# Secrets & local environment overrides
+.env
+.env.local
+config_local.py
+secrets.*
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

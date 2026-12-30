@@ -1,0 +1,599 @@
+# blmon 配置文件示例（v4.3，脱敏示例：只用 example.com / 192.0.2.x 之类的占位值）
+# v4.3 起大部分设置可以在网页 Settings 改（有说明、范围检查、改动记录、还原），密码 / token / webhook 只能在这里或用 blmon-setpass 改。
+# 改完几秒内自动生效；写错了会继续用旧设置并告警。
+# 复制到 /etc/blmon/blmon.ini 后修改。注释用 # 或 ;
+# 真实的 blmon.ini 只放在服务器上，不要提交到代码仓库（建议加进 .gitignore）。
+
+[general]
+# IP 清单文件（相对路径 = 相对于本配置文件所在目录）
+targets_file = targets.conf
+state_file   = /var/lib/blmon/state.json
+log_file     = /var/log/blmon.log
+# HTML 状态页输出路径；留空 = 不生成。可放到某个网站目录下用浏览器看，例如:
+#   html_file = /home/某账号/public_html/blstatus/index.html   （建议加密码保护目录）
+html_file =
+# 并发线程数（/24 网段 × 39 个黑名单约 1 万次查询，30 线程通常 1~3 分钟跑完；
+# 专用 VM + 本地 unbound 可以用 50）
+workers = 30
+# 第一次运行时发一份“基线报告”（当前哪些 IP 已在黑名单、PTR 是否有问题）
+notify_first_run = yes
+# 定时巡检汇总（Status Report）在几点发送（服务器本地时间 0-23）；-1 = 不发。report_hours 填了就以它为准
+# 服务器时区先用 timedatectl 确认
+daily_report_hour = 8
+# v4.0 每天这几个整点各发一份巡检汇总（逗号分隔）。旧版配置里的 handover_hours 也会按这个读取（交班功能已移除）
+report_hours = 8, 20
+# 巡检汇总 / 周报 / 月报发到哪个邮箱（逗号分隔可多个）；留空 = 和告警一样发到 [notify.email] 的 to
+report_to =
+# 仍在黑名单中的条目每隔多少小时再提醒一次；0 = 只在状态变化时提醒
+remind_hours = 24
+# 发现“新列入”后等几秒再查一次确认，避免偶发误报；0 = 不确认
+recheck_delay = 5
+# SMTP/DNS 连续失败几次才告警“无法连接”（每小时一次，2 = 连续 2 小时）
+service_fail_runs = 2
+# 即时告警标题：[ALERT] [CRITICAL] … | NOC blmon / [RESOLVED] … | NOC blmon。yes = 前面加 🚨 / ✅（默认不加）
+# [ALERT] 邮件带高优先级头（X-Priority 1 / Importance High）
+alert_emoji = no
+# 某台服务器原本连得上，这一轮所有 SMTP/TLS 连接都失败（宕机或被对方 IDS 封了）→ 暂停对它的主动检查这么多小时并告警一次，
+# 避免反复连接把封禁延长；黑名单/PTR 不受影响。到期后再试，通了发恢复通知
+active_backoff_hours = 6
+# v4.2 所有网络探测（DNS / SMTP / SSL 证书 / 握手 / RDAP / 权威 NS）的超时上限，允许 3–5 秒（默认 5）。
+# 各段自己的 timeout 写得更大也会被压到这个值，目标被 DDoS 丢包时不会拖死 cron
+probe_timeout = 5
+smtp_timeout = 5
+
+[resolver]
+# 用哪个 DNS 解析器查询。留空 = 用系统 /etc/resolv.conf
+# 重要：不要用 8.8.8.8 / 1.1.1.1 等公共 DNS，Spamhaus 会拒绝（返回 127.255.255.254）
+# 推荐：本机装 unbound 监听 127.0.0.1:5335（配置见 deploy/unbound-blmon.conf，验证：blmon --check-resolver），然后填:
+#   nameservers = 127.0.0.1
+#   port = 5335
+nameservers = 127.0.0.1
+port = 5335
+timeout  = 3
+# 单次查询总时限（含重试），v4.2 起不超过 probe_timeout
+lifetime = 5
+# Spamhaus 免费 DQS key（https://www.spamhaus.com/free-trial/sign-up-for-a-free-data-query-service-account/）
+# 填了之后 zen.spamhaus.org 会自动改为 <key>.zen.dq.spamhaus.net 查询，不再受公共解析器限制
+spamhaus_dqs_key =
+
+[cert]
+# TLS 证书到期检查：只对 targets.conf 检查项里写了 cert 的 IP 生效
+# 要检查的端口。25/587 默认走 SMTP STARTTLS，其他端口默认直接 TLS；也可写 端口/starttls 或 端口/tls
+# 某台机器没开的端口会自动跳过（不告警），所以可以放心写全
+# 993/995 = IMAPS/POP3S（Outlook 等客户端收信用的证书）
+ports = 25/starttls, 465, 587/starttls, 443, 993, 995
+# 剩余天数提醒阈值：进入 14 天告警一次（WARNING），之后跨过 7、3、1 天各再提醒一次；已过期立即告警
+warn_days = 14, 7, 3, 1
+# v4.0 剩余天数 < critical_days = CRITICAL（标题 [ALERT] [CRITICAL]）；14 > 剩余 >= 7 = WARNING
+critical_days = 7
+# v4.0 证书检查每隔多少小时最多跑一次（结果记在 state.json），不随每小时的 DNSBL 轮询触发
+interval_hours = 24
+# 校验证书链（自签名、中间证书缺失、根证书不受信任 → “证书无效”告警）
+verify_chain = yes
+# 校验证书里的主机名是否等于 SNI 名（默认取 targets.conf 的期望 PTR）。
+# 邮件服务器证书常签的是 mail.xxx 而不是 PTR 名，所以默认关闭，需要时配合下面 [cert.sni] 打开
+verify_hostname = no
+# 连接/握手超时（秒），v4.2 起不超过 [general] probe_timeout
+timeout = 5
+
+[cert.sni]
+# 可选：给某个 IP 指定发送的 SNI / 校验主机名，覆盖默认的期望 PTR。例如:
+#   192.0.2.20 = mx1.example.com
+
+# ================ 邮件检查（第三期）：全部远程只读，不登录任何邮件服务器 ================
+
+[handshake]
+# targets.conf 检查项写了 handshake 的 IP：逐个端口做完整握手（不登录、不发信）
+#   SMTP 25/587：banner → EHLO → STARTTLS → TLS 握手 → QUIT
+#   SMTP 465 / IMAPS 993 / POP3S 995：TLS 握手 → 读问候 → 退出
+#   IMAP 143 / POP3 110：读问候 → CAPABILITY/CAPA（看有没有 STARTTLS）→ 退出
+# 没开的端口自动跳过（不告警）；原来开着、后来连不上 → 连续 service_fail_runs 次后告警
+# 也可写 端口/协议，例如 2525/smtp；协议: smtp smtps imap imaps pop3 pop3s
+ports = 25, 465, 587, 143, 993, 110, 995
+# 握手总耗时（连接→banner→EHLO→STARTTLS 完成）超过多少毫秒告警；0 = 不检查
+# 和其他网络类问题一样，要连续 service_fail_runs 次才告警
+latency_warn_ms = 3000
+# 同一台服务器的主动检查（handshake 各端口、cert 各端口）一个一个来，中间间隔多少毫秒
+pace_ms = 1000
+latency_fail_ms = 10000
+# 25 端口的 EHLO 主机名 / banner 主机名 是否要等于 PTR（发信服务器不一致容易被判垃圾）
+ehlo_match_ptr = yes
+# 我方 EHLO 用的名字；留空 = 本机 hostname -f
+helo_name =
+timeout = 5
+
+[tls]
+# targets.conf 检查项写了 tls 的 IP：探测接受哪些 TLS 版本、是否接受弱加密套件
+# 端口留空 = 和 [cert] ports 相同
+ports =
+# 每个端口要做约 10 次握手，协议配置很少变，默认每 24 小时测一次（--check 时总是测）
+interval_hours = 24
+# 每次握手之间间隔（毫秒）：每个端口约 10 次握手，放慢后不像扫描，不容易触发对方 IDS 的 DoS 规则
+pace_ms = 2000
+# 仍接受这些协议就告警
+warn_protocols = TLSv1, TLSv1.1
+# 不支持 TLS1.3 也告警？
+require_tls13 = no
+# 探测 RC4 / 3DES / NULL / EXPORT / 匿名 / DES 套件；本机 OpenSSL 已不支持的会标注“本机无法探测”，不算通过也不算失败
+weak_ciphers = yes
+
+[relay]
+# ⚠ 开放中继探测：默认关闭。打开前先读 README「开放中继探测」一节
+# 做法：EHLO → MAIL FROM → RCPT TO:<外部地址>，看 RCPT 是否被接受，然后 RSET + QUIT。
+#       绝不发送 DATA，所以就算对方真是开放中继，也不会有邮件被投递出去。
+# 只对 targets.conf 检查项写了 relay 的 IP 运行
+enabled = no
+interval_hours = 24
+# 外部收件人（必须是“不属于被测服务器”的域名；建议用你们自己能控制的外部邮箱）
+rcpt_to =
+# 外部发件人；留空 = blmon-relaytest@<本机 hostname -f>
+mail_from =
+# 可选：再用“本域发件人”测一次（常见错误配置：发件人是本域就放行转发）
+local_from =
+
+[domain_check]
+# DKIM 密钥低于多少位直接告警为“异常”；低于 dkim_warn_bits 告警为“警告”（0 = 不提醒）
+dkim_min_bits = 1024
+dkim_warn_bits = 2048
+# DMARC 策略低于这个级别告警：none / quarantine / reject
+dmarc_min_policy = quarantine
+# v4.2 SPF 递归 DNS 查询次数（include/a/mx/ptr/exists/redirect）>= 这个值就 WARNING。RFC 7208 上限是 10，
+# 超过 10 = permerror，收件方会当 SPF 失败处理（退信 / 进垃圾箱）。汇总报告 Mail auth 行显示 “SPF n/10 lookups”
+spf_lookup_warn = 8
+# MX 检查时顺便连一下每个 MX 主机的 25 端口、读 220 banner（只读 banner 后 QUIT）
+mx_probe = yes
+# v4.0 域名注册到期（checks 里的 expiry）：剩余 < expiry_warn_days 天 = WARNING，< expiry_critical_days 天 = CRITICAL
+# 查询顺序：[maildomain] expiry_date（手工）> RDAP（https，标准库 urllib）> 系统 whois 命令（TCP 43）
+# 每个域名每 expiry_interval_hours 小时最多查一次（结果记在 state.json），避免触发注册局 RDAP/WHOIS 限流
+expiry_warn_days = 30
+expiry_critical_days = 14
+expiry_interval_hours = 24
+# v4.2.5 每轮最多查几个域名的到期（最久没查的优先，其余下一轮接着查；.sg 走 whois，防注册局限流）。0 = 不限
+expiry_max_per_run = 10
+whois_cmd = whois
+
+# 每个发信/收信域名一段：[maildomain 域名]
+#   checks          spf,dkim,dmarc,mx,mtasts,tlsrpt,dane,dbl,records 的组合，留空 = 全部
+#                   records = DNS 记录变更检测：A/AAAA/MX/NS/SPF/DMARC 和 MX 主机的 A 记录建立基线，变了就告警（防劫持/误改）
+#   dkim_selectors  这个域名自己的 DKIM selector（SmarterMail 每个域名都不一样：域名设置 → Email Signing →
+#                   TXT Record Name 里 "._domainKey" 前面那一段，例如 8DD5489B638F499）。可写多个，逗号分隔。
+#                   不填 = 跳过 DKIM（汇总里标“未配置 selector，跳过”，不告警）——DNS 无法列出有哪些 selector，没有就查不了
+#                   填了但查不到 → 警告“可能填错了 selector”（不是“异常”）；auto = 试常见 selector，SmarterMail 用不上
+#   spf_ips         这些 IP 必须被 SPF 授权（pass），否则告警；留空 = 只查语法
+#   mx_expect       期望的 MX 主机名；写了之后 MX 少了或多了都会告警；留空 = 只查能否解析/连通
+#   watch_hosts     records 额外盯住这些主机名的 A 记录，例如 webmail.example.com
+#   expiry_date     （可选）域名注册到期日 YYYY-MM-DD。填了就不查 RDAP / whois（.sg / .my 等没有 RDAP 时用）
+#   dane            只有域名启用了 DNSSEC 且 MX 有 TLSA 记录时才真正检查，否则显示“未部署”
+[maildomain example.com]
+checks = spf, dmarc, mx, dbl, expiry
+# DKIM 要填这个域名真实的 selector 才会检查（把 dkim 加进 checks）
+dkim_selectors =
+# spf_ips   = 192.0.2.10, 192.0.2.11
+# mx_expect = mx1.example.com, mx2.example.com
+# expiry_date = 2027-06-30
+
+# 例：再加一个域名，每个域名填自己的 selector
+# [maildomain example.net]
+# dkim_selectors = 8DD08586B507D93
+
+# 例：只查注册到期（WARNING < 30 天 / CRITICAL < 14 天，每域名 24 小时一次）。
+# 公司名下的大批域名清单只放服务器（blmon-maildomain-expiry.conf，已在 .gitignore），不进仓库。
+# 只写注册域名本身，不要写子域名（例如 mail.example.org 没有注册到期日）。
+# [maildomain example.org]
+# checks = expiry
+
+[authdns]
+# v4.2 权威 DNS 存活 + SOA serial 同步（替代人工查 DNSChecker）。纯标准库：直接向每个权威 NS 发 DNS UDP 包问 SOA。
+#   任一 NS 超时 / 无响应            → [ALERT] [CRITICAL]（DDoS / 宕机第一时间知道）
+#   各 NS 的 SOA serial 不一致       → [ALERT] [WARNING]（主从同步失败）
+#   有响应但不是权威应答（REFUSED 等） → [ALERT] [WARNING]（lame delegation）
+#   恢复正常                         → [RESOLVED] 邮件
+# 每轮都跑（包括 5 分钟快检）。只要 [authdns.zones] 里没有内容就不运行
+enabled = yes
+# 每个 NS 单次等待秒数（不超过 probe_timeout）和尝试次数；最坏情况单个 NS 等 timeout × tries 秒，NS 之间并发
+timeout = 4
+tries   = 2
+# 连续几轮无响应才告警（1 = 立即，DDoS 场景推荐）；serial 不一致连续几轮才告警（主备刚好在同步时可以调成 2）
+fail_runs     = 1
+mismatch_runs = 1
+# 是否也检查 NS 的 IPv6 地址（本机没有 IPv6 出口时保持 no，否则会误报）
+ipv6 = no
+
+[authdns.zones]
+# 域名 = 这个域名的权威 NS（逗号分隔）。
+# 强烈推荐用 “主机名@IP” 写死 IP：自己的 DNS 被打时，NS 主机名本身可能也解析不出来。
+# 不写 @IP 时用系统解析器解析主机名，解析失败时用上一次成功的结果（记在 state.json）。
+# 一个 NS 有多个 IP 时用 + 连接：ns1.example.com@192.0.2.53+192.0.2.54
+#example.com = ns1.example.com@192.0.2.53, ns2.example.com@198.51.100.53, ns3.example.com@203.0.113.53
+#example.net = ns1.example.net, ns2.example.net
+
+[domain_rbl]
+# 域名黑名单（查的是域名本身，不是 IP）。和 IP 黑名单一样要走 unbound，公共 DNS 会被拒绝
+# 填了 spamhaus_dqs_key 时 Spamhaus DBL 自动走 DQS
+dbl.spamhaus.org = Spamhaus DBL
+multi.uribl.com  = URIBL
+multi.surbl.org  = SURBL
+
+[dnsbl]
+# 区域 = 说明。不想查的行前面加 # 即可
+# --- 影响最大（主流邮件服务商会参考）---
+zen.spamhaus.org          = Spamhaus ZEN (SBL/XBL/CSS/PBL)
+b.barracudacentral.org    = Barracuda BRBL  # 需免费注册解析器 IP，见 README
+bl.spamcop.net            = SpamCop
+bl.mailspike.net          = Mailspike
+psbl.surriel.com          = PSBL
+truncate.gbudb.net        = GBUdb Truncate
+dnsbl-1.uceprotect.net    = UCEPROTECT Level 1 (single IP)
+# --- 其他常见列表 ---
+dnsbl-2.uceprotect.net    = UCEPROTECT Level 2 (whole netblock)
+dnsbl-3.uceprotect.net    = UCEPROTECT Level 3 (whole ASN)
+dnsbl.spfbl.net           = SPFBL
+bl.0spam.org              = 0spam
+all.s5h.net               = s5h.net
+bl.blocklist.de           = blocklist.de
+spam.dnsbl.anonmails.de   = anonmails.de
+db.wpbl.info              = WPBL
+bl.nordspam.com           = NordSpam
+rbl.interserver.net       = InterServer
+spam.spamrats.com         = SpamRATS Spam
+dyna.spamrats.com         = SpamRATS Dyna
+noptr.spamrats.com        = SpamRATS NoPtr
+dnsbl.justspam.org        = JustSpam
+bl.drmx.org               = DrMX
+spamsources.fabel.dk      = Fabel Spamsources
+korea.services.net        = Korea Services
+dnsrbl.swinog.ch          = SWINOG
+ubl.unsubscore.com        = Lashback UBL
+bl.spameatingmonkey.net   = SEM Black
+backscatter.spameatingmonkey.net = SEM Backscatter
+bl.suomispam.net          = Suomispam
+ips.backscatterer.org     = Backscatterer
+rbl.schulte.org           = Schulte
+dnsbl.zapbl.net           = ZapBL
+singular.ttk.pte.hu       = TTK PTE
+spamrbl.imp.ch            = IMP Spam
+wormrbl.imp.ch            = IMP Worm
+dnsbl.dronebl.org         = DroneBL
+bl.score.senderscore.com  = SenderScore (Validity)
+dnsbl.inps.de             = INPS
+# 注：SORBS (dnsbl.sorbs.net) 已于 2024 年关闭、NiX Spam (ix.dnsbl.manitu.net) 已于 2025 年 1 月关闭，不要再加
+#     CBL (cbl.abuseat.org) 已并入 Spamhaus XBL，查 zen 即可
+
+[info_only]
+# 这些列表按整个网段/ASN 拉黑，结果仅供参考，告警中会标注“参考级”
+dnsbl-2.uceprotect.net
+dnsbl-3.uceprotect.net
+
+[major]
+# “重点”黑名单：主流邮箱服务商会参考，命中时告警标【重点】、标题写“含重点 N”，汇总里带 ★
+# 删掉这一段 = 用内置默认（就是下面这 7 个）
+zen.spamhaus.org
+b.barracudacentral.org
+bl.spamcop.net
+bl.mailspike.net
+psbl.surriel.com
+truncate.gbudb.net
+dnsbl-1.uceprotect.net
+
+[heartbeat]
+# 心跳：每日汇总第一行是“💓 blmon 运行正常：自上次汇总以来运行 N 次”。哪天没收到每日汇总 = blmon 自己出问题了
+# 漏跑检测：距离上次成功运行超过多少小时，下次运行时发【监控自检】告警（cron 停过 / 服务器宕机过）；0 = 关闭
+missed_run_hours = 3
+# v4.2.7 blmon --watchdog（独立 timer，每 30 分钟）：超过这么多分钟没有成功运行就发告警，6 小时最多一封
+stale_minutes = 150
+# 可选的外部 dead-man's switch：每次运行成功访问一次这个 URL，失败访问 URL/fail（只发空 GET，不带任何监控数据）
+# 外部服务（例如自建 healthchecks 或 healthchecks.io）在“超过 N 小时没收到 ping”时通知你 —— 这样连 WHM 整台宕机也能发现
+# 默认留空 = 不访问任何外部地址。要启用请先走审批，见 README「心跳和 dead-man's switch」
+ping_url =
+# 访问 ping_url 的超时（秒）。超时/失败只记日志，不影响监控和告警
+ping_timeout = 5
+
+[schedule]
+# v3.1 分层频率。cron 改成每 5 分钟（*/5）后：每轮只跑 fast_checks（轻量：SMTP 端口、握手、DNS 服务器应答），
+# DNSBL / PTR / 证书 / 域名每 full_minutes 分钟跑一次全量（DNSBL 公共列表有 fair-use 限制，不要调太小，最小 15）。
+# TLS 质量（[tls]）、SNDS（[snds]）仍按各自的间隔（一般每天一次）。cron 仍是每小时的话，每轮都是全量，和以前一样。
+full_minutes = 60
+fast_checks = smtp,handshake,dns
+# v4.2.7 一轮里 DNSBL 查询最多用多少秒（0 = 不限）。到点后没查的保持原状态，不会当成“已解除”；单独写的 IP 先查，网段后查
+dnsbl_max_seconds = 900
+# v4.2.7 某个黑名单本轮连续这么多次没应答 → 本轮不再查它（0 = 关闭）
+zone_fail_limit = 25
+
+[dashboard]
+# v3.2 宽屏深色实时大屏：每轮把最新状态写成 JSON（磁贴 / 异常 / 近期恢复），
+# 由 webui 的 /dashboard（页面）和 /dashboard/data.json（数据）提供，webui 只监听 127.0.0.1，需要登录。
+# 不要写到任何公网能访问的 web 目录。留空 = 不生成。refresh_seconds 现在由页面固定 60 秒
+path = /var/lib/blmon/dashboard/dashboard.json
+refresh_seconds = 60
+
+[report]
+# NEEDS ATTENTION 防刷屏：每个来源（黑名单 / PTR / 邮件服务 / 域名 …）最多显示几条（按严重度排序），整个区块最多几条；其余折叠成一行
+attention_per_source = 10
+attention_max = 25
+# v4.1 邮件页眉（#0F294A 深蓝）左上角的双品牌文字：纯文字，不依赖图片。两个都留空 = 显示 NOC Monitoring & Reporting
+brand_left =
+brand_right =
+# yes = 页眉上方再放 banner.jpg 横幅（CID 内嵌图片）；默认 no（只用纯文字页眉）
+email_banner = no
+# v4.3 brief = 新版（结论在前，只列要处理的）；classic = 旧版
+style = brief
+# 邮件里 “Open in Web UI” 的网址开头，例如 https://noc-monitor.example.com ；留空 = 不放链接（install.sh https 会自动填）
+web_url =
+
+[snds]
+# Microsoft SNDS（Outlook/Hotmail 对每个发信 IP 的评价）。每 interval_hours 小时拉一次 DataKey + IpStatusKey（同一个 key）。key 30 天过期，过期前 5 天和失效时都会提醒。
+# 推荐：把 Automated Data Access 的整条链接放进单独文件（chmod 600），这里只写路径；日志和报告里不会出现 key。
+# 留空 = 不启用
+key_file =
+interval_hours = 20
+
+[history]
+# v4.3 这台机器从什么时候开始监控（YYYY-MM-DD HH:MM），之前的记录另外显示、不算进本机的覆盖率；留空 = 自动判断
+since =
+# 运行历史：每次运行一行 JSON，存在本机 <dir>/YYYY-MM.jsonl（不发往任何外部），用于早报 7/30 天趋势、时间线和月报
+enabled = yes
+# 留空 = 和 state_file 同目录下的 history/（默认 /var/lib/blmon/history）
+dir =
+# 保留多少天（按整月删除旧文件），默认 400 天 ≈ 13 个月，够做年度对比
+retention_days = 400
+# 每月 1 号第一份巡检汇总那一轮自动发上个月的月报（发到 report_to，没设就发告警邮箱）
+monthly_report = yes
+# 每周哪天发上一周（周一到周日）的周报：mon / tue / … / sun；和当天第一份巡检汇总同一轮（report_hours 的第一个时间）
+weekly_report = yes
+weekly_report_day = mon
+
+# ---------------- 告警方式（可同时开启多个，enabled = yes 即启用）----------------
+
+[notify.telegram]
+enabled   = no
+# 找 @BotFather 发 /newbot 拿 token；chat_id 见 README
+bot_token = 123456789:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+chat_id   = 123456789
+
+[notify.email]
+enabled   = no
+# starttls / ssl 会校验证书，要写证书上的主机名；security = none 可以写 IP。只测试登录、不发信：blmon --check-mail
+smtp_host = smtp.example.com
+smtp_port = 587
+# starttls / ssl / none。none + username = 不加密登录：只在内网、对方不支持 STARTTLS 时用，并用单独的低权限账号
+security  = starttls
+username  = alert@example.com
+# 密码里不能有 “空格 + # 或 ;”（ini 会当成注释截断）
+password  = change-me
+# 认证发信时 from 一般必须等于 username（SmarterMail 会拒绝不一致的发件人）
+from      = alert@example.com
+# 多个收件人用逗号分隔。建议用外部邮箱（Gmail 等），自家邮件服务器被拉黑时也能收到
+to        = you@example.com
+# v4.0 测试收件人：blmon --test-mail 只把邮件发到这里（标题加 [TEST]，不写状态，不发 Telegram/Slack）。
+# 留空时 --test-mail 直接报错退出，绝不会退回去发给上面的 to（NOC 群组邮箱）。填你自己的邮箱
+test_recipient =
+# v4.3 严重告警（[CRITICAL]）和它们的恢复通知另外再发给谁；留空 = 只发上面的 to
+critical_to =
+
+[notify.teams]
+# Microsoft Teams：在频道的 Workflows 里建 “When a Teams webhook request is received”，把网址填到这里
+enabled     = no
+webhook_url =
+
+[notify.slack]
+enabled     = no
+webhook_url = https://hooks.slack.com/services/XXX/YYY/ZZZ
+
+# ---------------- Web 管理界面 webui.py（第二期，可选；不用就不用管这两段）----------------
+# 只在本机/内网监听。bind 只允许 127.0.0.1 / ::1 或内网 RFC1918 地址，
+# 写 0.0.0.0、:: 或公网 IP 会拒绝启动。访问方式见 README「Web 管理界面」：SSH 隧道或内网反向代理。
+[webui]
+# 大屏幕（/screen）开着时，NOC 账号（只能看）多少天才要重新登录
+# screen_days = 30
+bind = 127.0.0.1
+port = 8765
+# 无操作多少分钟后自动退出登录
+session_minutes = 30
+# 只能看、不能改的账号，逗号分隔（用 blmon-user add 名字 view 建立）
+read_only =
+# NOC 用的简单版账号，逗号分隔：只看得到简单的监控页，打不开设定和技术页（用 blmon-user role 名字 noc 设定）
+noc_users =
+# 网页和信里的 “I'm handling this”（只记录谁在跟，不关警报）；要用时改成 yes
+handling = no
+# 登录页：留空 = 动态的公司登录页；simple = 旧的简单登录页
+login_page =
+# 经 HTTPS 反向代理访问时设为 yes（Cookie 只走 HTTPS）
+cookie_secure = no
+# 经本机反向代理访问时设为 yes：日志和登录限速按 X-Forwarded-For 记录真实来源 IP
+trust_proxy = no
+# 允许的 Host 头（防 DNS rebinding）。127.0.0.1 / localhost / bind 地址总是允许；
+# 反向代理若保留原 Host（ProxyPreserveHost On），把内网访问用的主机名加在这里，逗号分隔
+allowed_hosts =
+# 网页上最多允许添加多大的网段（24 = /24，256 个地址）
+min_prefix = 24
+# 每次修改前备份旧 targets.conf，保留最近 N 份
+history_dir  = /var/lib/blmon/targets-history
+history_keep = 50
+# 网页上可以勾选的检查项（默认 = 当前运行模式）。恢复邮件检查后可改成 dnsbl,ptr,dns,smtp,cert …
+checks = dnsbl,ptr,dns
+# v4.2.7 flapping 标记：同一项检查在 flap_hours 小时内状态变化 >= flap_changes 次（只在网页显示，不影响告警）
+flap_hours = 24
+flap_changes = 4
+# 同一个 IP 两次 “Re-check now” 之间至少隔多少秒
+recheck_cooldown = 30
+# v4.3 /metrics（只有计数的 JSON，不含 IP / 域名，不用登录）给哪些来源看，例如 Zabbix 服务器；留空 = 只有本机
+metrics_allow =
+
+# 从总览和大屏拿掉的服务（照样检查和告警），可选 mail,dns,ip,domain,login,cert；也可以在每个服务的页面上按 Take off overview
+overview_hide =
+
+[webui.users]
+# 用户名 = 密码哈希。哈希用  blmon-webui --hash-password  生成（不允许写明文密码）
+# 建议每个同事一个账号，审计日志里能看到谁改了什么。改完要重启服务: systemctl restart blmon-webui
+# noc = pbkdf2_sha256$260000$...$...
+
+# ================= v4.3 常驻监控 blmon-daemon（以下全部可选，不写就用默认值）=================
+[daemon]
+# 检查间隔
+authdns_seconds = 60
+dns_seconds = 60
+extdns_seconds = 120
+smtp_seconds = 300
+# 黑名单：单独写的 IP / 网段里的 IP（切成小片轮流查）
+dnsbl_key_minutes = 15
+dnsbl_minutes = 60
+domain_minutes = 60
+# 连续失败几次才告警；SOA serial 不一致多久才算
+fail_count = 3
+serial_minutes = 15
+# 这么多秒内的变化合并成一封
+group_seconds = 30
+# flap_minutes 内变化 flap_changes 次 = 反复变化：说一次就安静，稳定 flap_stable_minutes 后再说最终状态
+flap_changes = 4
+flap_minutes = 60
+flap_stable_minutes = 30
+# 严重问题没恢复：第一次提醒 / 之后每隔多少小时；escalate_hours = 0 关闭
+escalate_hours = 4
+remind_every_hours = 24
+disk_percent = 90
+# 判断“是监控机自己断网，还是对方坏了”用的外网 DNS；留空 = 三台根服务器
+control =
+# 每个警报发出去之前先换一个来源再确认；second_dns 留空 = 8.8.8.8, 1.1.1.1, 9.9.9.9
+verify = yes
+second_dns =
+# 第二个来源问不到或说法不一样时，最多等这么久；到时照样发，并写明 “Not confirmed”
+hold_minutes = 30
+# 不急的事（例如证书快到期）要不要另外寄信；no = 只写进早晚的报告和网页。DNS 和安全的一定寄
+warn_mail = no
+; 自己调整每台邮件服务器要连续失败几次才发警报（只在 2 到 4 次之间，DNS 不调），网页 Analysis 可以还原
+tune = yes
+; 管家只写给管理员的信寄到哪里（星期一一封，另外只有要你决定的事才写）。空白 = [notify.email] test_recipient；两个都空就不寄，绝不寄给 NOC
+admin_mail =
+# 每天几点写报告给管理员（发现什么、做了什么、要你做什么；没事也寄）。no = 不写
+admin_report = 17:00
+
+[dnsbl_off]
+# 网页上关掉的黑名单放在这里（保留名称，可以再打开）
+
+[mailnodes]
+# 邮件服务器：IP = 名称 | 角色 mx / smtp / gateway / mailbox | 要连接的端口
+# 端口留空 = 只用黑名单、PTR、SNDS 评分，不连接。写了端口就会真的去连：先让 SmarterMail 的 IDS 放行这台 VM
+# 整段不写 = 自动用 targets.conf 里单独写、带期望 PTR 的 IP，全部不连接
+# 192.0.2.10 = MAIL-1 | smtp |
+# 192.0.2.20 = MX-1 | mx | 25
+
+# 邮件服务器坏了谁顶着：IP = 顶替的 IP（逗号分隔）| 顶替时少了什么；internal = 只给自己系统用，不影响客户
+# 有人顶、而且确定顶的那台是好的，就写“今天处理”，不写成紧急；两台都坏才是紧急
+[mail.roles]
+# 192.0.2.20 = 192.0.2.21
+# 192.0.2.30 = 192.0.2.20, 192.0.2.21 | without the spam filter
+# 192.0.2.40 = internal
+
+[noc]
+# 可选，照样检查，但不放在 NOC 的画面、NOC 的信和早晚报告里，只有管理员看得到。放回去：把 hide 改成 show
+# 192.0.2.89 = hide
+# 登录页写它在 uptime.ini 里的代号，例如 smtp089 = hide
+
+[dnsmaster]
+# 可选，name server 从哪一台拿资料：IP = 名称 | 问哪个域名。只看它有没有回应，画在大屏幕上，不寄警报
+# 192.0.2.53 = DNS master | example.com
+
+[mailnodes.backscatter]
+# 可选，一天一次：不存在的收件人有没有在 RCPT 就被拒绝（不发送任何内容）。IP = 这台服务器上的域名
+# 192.0.2.20 = example.com
+
+; 自己上网更新知识：[security] online = yes / no（一天一次，只读固定的公开网页，不送出任何公司资料）
+; 自己加的 IT 新闻来源：名称 = https://网址；内建的写 off 就不看。加新网站前先告诉 Network 和 SOC
+[security.sources]
+
+; 外面连不连得到这个产品（影响漏洞的先后）：产品 = yes / no
+[security.exposed]
+
+[email]
+node_seconds = 600
+# 快看：每台只连一次，给大屏幕实时用；不通就马上叫完整的检查来确认。最少 20
+pulse_seconds = 30
+# 从这台 VM 能不能把信交给大型收件方（只看端口 25 的问候语，不发信）。例如 gmail.com, outlook.com
+deliver_probe =
+# 问我们自己的邮件服务器还收不收这些域名的信（只到 RCPT，不送内容；每台每 30 分钟最多问一个）。
+# 有查 mx 的域名自动在内；这里补其他的，例如 example.com, example.net。no = 关
+accept_domains =
+
+[mailflow]
+# 真的寄一封测试信，再从测试邮箱收回来，量每一段用了多久。要先建一个专用测试邮箱
+enabled = no
+every_minutes = 15
+slow_seconds = 120
+lost_minutes = 20
+clock_skew_seconds = 60
+mail_from =
+rcpt_to =
+imap_host =
+imap_port = 993
+imap_security = ssl
+imap_user =
+# 密码放在单独的文件（600），用 blmon-setpass imap 写入
+imap_password_file =
+smtp_user =
+smtp_password_file =
+
+[mailflow.routes]
+# 路线名 = 主机:端口 | none / starttls / ssl | auth（可选：先登录）
+# Through the mail gateway = gateway.example.com:25 | starttls |
+# Direct to the mail server = mail.example.com:587 | starttls | auth
+
+[hosting.certs]
+# 托管网站证书：主机名 = 客户 / 负责人 | 端口（默认 443）
+# www.example.com = Customer A
+
+[owners]
+# 负责人和处理手册，显示在告警、报告和网页：IP 或域名 = 负责人 | https://手册
+# 192.0.2.10 = L2 Platform | https://wiki.example.com/runbook
+
+# 备用邮件服务器：主的连续发不出去时，告警改从这里走（定时报告不走，等主的恢复）。要和主的不是同一台才有意义
+# to / from 留空 = 和 [notify.email] 一样
+[notify.backup]
+enabled = no
+smtp_host = relay.example.com
+smtp_port = 587
+security = starttls
+username =
+password =
+to =
+from =
+
+[zabbix]
+# 只读：把 Zabbix 未解决的问题放在旁边对照，不会重复告警。token 用只读账号
+api_enabled = no
+url = https://zabbix.example.com
+# 公司 Zabbix 只有 http 时才改成 yes：token 会不加密地经过内网，请用只读权限的账号
+allow_http = no
+api_token_file =
+min_severity = 3
+ca_file =
+
+[security]
+# 安全检查（都可以在网页 Settings → Security 改）
+# DNS 像不像被攻击：几台 name server 同时变慢 / 丢包 / UDP 不通但 TCP 通
+dns_attack = yes
+# 每天找一次很像我们域名的新域名；domains 留空 = 用有邮件检查的域名
+lookalikes = yes
+domains =
+lookalike_words = mail, webmail, login, support, billing, secure, account, my
+# 每星期找一次没人要的 DNS 记录；names_file 可放 pdnsutil list-zone 的输出，没有就只试常见名字
+old_records = yes
+names_file = /etc/blmon/dns-names.txt
+# 从其他国家看我们的 DNS（免费公开服务 Globalping，只送出域名和 name server 名字）
+countries_check = yes
+# 这台机器连不到某台服务器时，从外面再问一次，分清“真的坏了”和“只是我们到它的路不通”
+outside_check = yes
+countries = MY, SG, HK, JP, AU, IN, GB, DE, US
+countries_minutes = 30
+# 登录页和证书有没有突然变
+page_changes = yes
+# 产品漏洞：公开名单整份下载回来在本机比对，不送出产品名
+vulnerabilities = yes
+severe_score = 9
+
+[security.products]
+# 产品 = 我们的版本（几个版本用逗号分开）。填了版本才能判断中不中招
+# SmarterMail = 100.0.9511
+
+[security.known]
+[security.done]
+[security.pages]

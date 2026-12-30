@@ -1,0 +1,11 @@
+[Unit]
+Description=Run blmon every hour
+
+[Timer]
+OnCalendar=hourly
+AccuracySec=1s
+# 关机期间错过的那一轮，开机后补跑一次
+Persistent=true
+
+[Install]
+WantedBy=timers.target

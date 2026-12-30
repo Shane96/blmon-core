@@ -1,0 +1,14 @@
+[Unit]
+Description=blmon: continuous monitoring failed, switch to the hourly timer and tell the NOC
+After=network-online.target
+
+[Service]
+Type=oneshot
+# + = 这一条用 root 跑（要启动 timer），后面的用平时的用户
+ExecStart=+/bin/systemctl start blmon.timer
+# 6 小时后自己再试一次常驻模式（那时再失败会再切回来、再通知）
+ExecStart=-+/usr/bin/systemd-run --collect --unit=blmon-daemon-retry --on-active=6h /bin/sh -c 'systemctl reset-failed blmon-daemon.service; systemctl start blmon-daemon.service'
+User=@RUN_USER@
+ExecStart=/usr/local/bin/blmon --note-fallback
+TimeoutStartSec=120
+SyslogIdentifier=blmon-fallback

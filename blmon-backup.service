@@ -1,0 +1,14 @@
+[Unit]
+Description=blmon: back up settings and history to /var/backups/blmon
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/blmon/blmon_tools.py backup
+TimeoutStartSec=600
+SyslogIdentifier=blmon-backup
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+ProtectHome=yes
