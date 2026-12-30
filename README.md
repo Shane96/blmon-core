@@ -1,6 +1,5 @@
 # blmon-core
 
-[![Python](https://shields.io)](https://python.org)
 [![Dependencies](https://shields.io)]()
 [![License](https://shields.io)]()
 
@@ -59,11 +58,11 @@ flowchart TD
 
 ```text
 blmon-core/
-â”œâ”€â”€ blmon.py          # Core monitoring engine, state differ & report generator
-â”œâ”€â”€ blask.py          # Interactive NOC query & assistant module
-â”œâ”€â”€ blchg_ui.py       # Change management (CHG) formatter & UI helper
-â”œâ”€â”€ bllogin.py        # Portal authentication & multi-timezone NOC clock UI
-â””â”€â”€ README.md         # Project documentation
+|-- blmon.py          # Core monitoring engine, state differ & report generator
+|-- blask.py          # Interactive NOC query & assistant module
+|-- blchg_ui.py       # Change management (CHG) formatter & UI helper
+|-- bllogin.py        # Portal authentication & multi-timezone NOC clock UI
++-- README.md         # Project documentation
 ```
 
 ---
