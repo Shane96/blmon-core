@@ -1,4 +1,4 @@
-﻿# blmon-core
+# blmon-core
 
 [![Python](https://shields.io)](https://python.org)
 [![Dependencies](https://shields.io)]()
@@ -10,13 +10,13 @@
 
 ## Key Features
 
-* **Zero External Dependencies:** Runs entirely on Python 3.9+ standard libraryâ€”no `pip install` or external CDN assets required.
+* **Zero External Dependencies:** Runs entirely on Python 3.9+ standard library - no `pip install` or external CDN assets required.
 * **Comprehensive Infrastructure Auditing:**
   * **RBL / DNSBL Scanning:** Multi-threaded IP reputation checks across 40+ real-time blacklists.
   * **Mail & DNS Health:** Automated verification of SMTP/IMAP/POP3 services, PTR records, SPF, DKIM, and DMARC policies.
   * **SSL/TLS Expiration Tracking:** Proactive certificate expiry monitoring across mail and web clusters.
 * **Unified Alert Aggregation:** Integrates external monitoring feeds (e.g., Zabbix API alerts, IMAP backup job reports, and endpoint/mail security status) into a single state engine.
-* **State-Diffing Alert Engine:** Tracks state transitions (`OK` â†” `ALERT`) to dispatch real-time `[NEW ALERT]` and `[RESOLVED]` notifications via SMTP without alert fatigue.
+* **State-Diffing Alert Engine:** Tracks state transitions (`OK` <-> `ALERT`) to dispatch real-time `[NEW ALERT]` and `[RESOLVED]` notifications via SMTP without alert fatigue.
 * **Dark-Mode Live NOC Dashboard:** Generates a self-contained, responsive HTML dashboard (`live_dashboard.html`) with severity-sorted priority queues and auto-refresh.
 * **Automated Shift Handover Reports:** Dispatches inline-CSS formatted summary digests at scheduled shift transitions (08:00 & 20:00) with handover acknowledgement tracking.
 
@@ -77,7 +77,7 @@ blmon-core/
 
 ### 2. Clone the Repository
 ```bash
-git clone https://github.com
+git clone https://github.com/Shane96/blmon-core.git
 cd blmon-core
 chmod +x *.py
 ```
