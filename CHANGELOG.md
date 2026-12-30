@@ -1,0 +1,16 @@
+﻿# Changelog
+
+## - 2026-12
+### Added
+- **Unified WebUI & Portal (webui.py, llogin.py, ltotp.py)**: Added multi-timezone NOC portal with TOTP authentication and interactive operations views.
+- **Systemd Service Suite (*.service, *.timer)**: Added production daemon, watchdog, ingestion, and automated backup timers alongside install.sh.
+- **Uptime & SLA Tracking (uptime_probe.py, uptime_sla.py, lsla.py)**: Added continuous endpoint probing and SLA calculation modules.
+
+## - 2026-10
+### Added
+- **State-Diffing Alert Engine (lmon.py, lwatch.py)**: Tracks OK <-> ALERT transitions to send deduplicated [NEW ALERT] and [RESOLVED] SMTP notifications.
+- **External Feed Ingestion (lingest.py, lext.py, mail-ingest.sh)**: Integrated Zabbix API alerts and IMAP backup report parsing.
+
+## - 2026-07
+### Initial Release
+- **Zero-Dependency Core**: Multi-threaded RBL/DNSBL scanner, Mail/SSL/DNS auditing, dark-mode HTML dashboard, and 08:00/20:00 shift handover reports.
