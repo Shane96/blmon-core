@@ -1,4 +1,4 @@
-# blmon-core
+﻿# blmon-core
 
 [![Python](https://shields.io)](https://python.org)
 [![Dependencies](https://shields.io)]()
@@ -10,13 +10,13 @@
 
 ## Key Features
 
-* **Zero External Dependencies:** Runs entirely on Python 3.9+ standard library—no `pip install` or external CDN assets required.
+* **Zero External Dependencies:** Runs entirely on Python 3.9+ standard libraryâ€”no `pip install` or external CDN assets required.
 * **Comprehensive Infrastructure Auditing:**
   * **RBL / DNSBL Scanning:** Multi-threaded IP reputation checks across 40+ real-time blacklists.
   * **Mail & DNS Health:** Automated verification of SMTP/IMAP/POP3 services, PTR records, SPF, DKIM, and DMARC policies.
   * **SSL/TLS Expiration Tracking:** Proactive certificate expiry monitoring across mail and web clusters.
 * **Unified Alert Aggregation:** Integrates external monitoring feeds (e.g., Zabbix API alerts, IMAP backup job reports, and endpoint/mail security status) into a single state engine.
-* **State-Diffing Alert Engine:** Tracks state transitions (`OK` ↔ `ALERT`) to dispatch real-time `[NEW ALERT]` and `[RESOLVED]` notifications via SMTP without alert fatigue.
+* **State-Diffing Alert Engine:** Tracks state transitions (`OK` â†” `ALERT`) to dispatch real-time `[NEW ALERT]` and `[RESOLVED]` notifications via SMTP without alert fatigue.
 * **Dark-Mode Live NOC Dashboard:** Generates a self-contained, responsive HTML dashboard (`live_dashboard.html`) with severity-sorted priority queues and auto-refresh.
 * **Automated Shift Handover Reports:** Dispatches inline-CSS formatted summary digests at scheduled shift transitions (08:00 & 20:00) with handover acknowledgement tracking.
 
@@ -59,11 +59,11 @@ flowchart TD
 
 ```text
 blmon-core/
-├── blmon.py          # Core monitoring engine, state differ & report generator
-├── blask.py          # Interactive NOC query & assistant module
-├── blchg_ui.py       # Change management (CHG) formatter & UI helper
-├── bllogin.py        # Portal authentication & multi-timezone NOC clock UI
-└── README.md         # Project documentation
+â”œâ”€â”€ blmon.py          # Core monitoring engine, state differ & report generator
+â”œâ”€â”€ blask.py          # Interactive NOC query & assistant module
+â”œâ”€â”€ blchg_ui.py       # Change management (CHG) formatter & UI helper
+â”œâ”€â”€ bllogin.py        # Portal authentication & multi-timezone NOC clock UI
+â””â”€â”€ README.md         # Project documentation
 ```
 
 ---
@@ -110,3 +110,9 @@ Add scheduled jobs to `crontab -e` for continuous monitoring and shift handover 
 
 ## Security & Sanitization Note
 All IP addresses, hostnames, and organizational identifiers in this public repository have been sanitized to generic documentation ranges (`203.0.113.0/24` / RFC 5737) for security compliance.
+
+
+## WebUI & Systemd Deployment
+- **Web Portal (webui.py, llogin.py, ltotp.py)**: Self-hosted NOC portal with TOTP authentication and live status views.
+- **Continuous Probing (uptime_probe.py, uptime_sla.py)**: Automated availability checks and SLA reporting.
+- **Production Services (install.sh, *.service, *.timer)**: Ready-to-use systemd units for daemon execution, watchdog recovery, and scheduled backups.
