@@ -1,7 +1,5 @@
 # blmon-core
 
-[![Dependencies](https://shields.io)]()
-[![License](https://shields.io)]()
 
 **blmon-core** is a lightweight, zero-dependency NOC monitoring aggregator, RBL/SSL auditing suite, and automated shift-handover reporting engine. Built purely on the Python standard library, it is engineered for air-gapped or restricted Linux environments without relying on external CDNs or heavy third-party agents.
 
@@ -112,6 +110,6 @@ All IP addresses, hostnames, and organizational identifiers in this public repos
 
 
 ## WebUI & Systemd Deployment
-- **Web Portal (webui.py, llogin.py, ltotp.py)**: Self-hosted NOC portal with TOTP authentication and live status views.
+- **Web Portal (webui.py, llogin.py, ltotp.py)**: Self-hosted NOC portal with TOTP authentication and live status views.
 - **Continuous Probing (uptime_probe.py, uptime_sla.py)**: Automated availability checks and SLA reporting.
 - **Production Services (install.sh, *.service, *.timer)**: Ready-to-use systemd units for daemon execution, watchdog recovery, and scheduled backups.
