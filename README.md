@@ -115,4 +115,4 @@ All IP addresses, hostnames, and organizational identifiers in this public repos
 - **Web Portal (webui.py, llogin.py, ltotp.py)**: Self-hosted NOC portal with TOTP authentication and live status views.
 - **Continuous Probing (uptime_probe.py, uptime_sla.py)**: Automated availability checks and SLA reporting.
 - **Production Services (install.sh, *.service, *.timer)**: Ready-to-use systemd units for daemon execution, watchdog recovery, and scheduled backups.
-- **CLI Tools & Runbooks (	ools/diag_mail_ssl.py, docs/RUNBOOK_MAIL_RBL.md)**: Standalone PTR/SSL diagnostics and NOC email/RBL incident response SOP.
+- **CLI Tools & Runbooks (tools/diag_mail_ssl.py, docs/RUNBOOK_MAIL_RBL.md)**: Standalone PTR/SSL diagnostics and NOC email/RBL incident response SOP.
