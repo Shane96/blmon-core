@@ -1,4 +1,8 @@
-﻿# Changelog
+# Changelog
+
+## - 2026-12-31
+### Added
+- **CLI Diagnostic Tool (	ools/diag_mail_ssl.py)**: Added standalone zero-dependency PTR and SSL/TLS certificate expiry checker for rapid NOC troubleshooting.
 
 ## - 2026-12
 ### Added
