@@ -2,6 +2,7 @@
 
 ## - 2026-12-31
 ### Added
+- **NOC Troubleshooting Runbook (docs/RUNBOOK_MAIL_RBL.md)**: Added standard operating procedures for mail queue triage, DNS validation, and RBL delisting with fallback routing.
 - **CLI Diagnostic Tool (	ools/diag_mail_ssl.py)**: Added standalone zero-dependency PTR and SSL/TLS certificate expiry checker for rapid NOC troubleshooting.
 
 ## - 2026-12
